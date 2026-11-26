@@ -9,6 +9,17 @@ const ALL_CONSONANTS = [
   "n", "p", "q", "r", "s", "t", "v", "w", "x", "y", "z", "ß"
 ];
 
+// Laute-Gruppen für den Wörter-Modus (phonembasierte Filterung)
+const LAUTE_GROUPS = [
+  { label: "Vokale",      items: ["a", "e", "i", "o", "u", "ä", "ö", "ü"] },
+  { label: "Doppellaute", items: ["ei", "eu", "äu", "au", "ie", "ee"] },
+  { label: "Konsonanten", items: ["b", "d", "f", "g", "h", "j", "k", "l", "m", "n", "p", "r", "s", "t", "w", "z", "v", "ß", "x", "y"] },
+  { label: "Laute",       items: ["ch", "sch", "st", "sp", "pf", "ng", "ck", "tz", "qu", "tsch", "nk", "str", "spr"] }
+];
+
+// Regex für Phonem-Tokenisierung (längste Treffer zuerst!)
+const LAUT_REGEX = /(tsch|sch|str|spr|pfl|pf|ng|ck|tz|qu|ch|st|sp|nk|äu|ie|ei|eu|au|ee|aa|oo|[a-zäöüß])/gi;
+
 const WORDS_PER_ROUND = 20;
 
 // Feste Silbentrennung für Komposita & Ausnahmen der Grundschule
@@ -150,6 +161,8 @@ let syllableCount = 2; // für Silben-Modus (1, 2, 3, 4)
 let wordSyllableFilter = "all"; // für Wörter-Modus ("all", 1, 2, 3, 4)
 let activeVowels = new Set(["a", "e", "i", "o", "u", "ä", "ö", "ü", "ei", "eu"]);
 let activeConsonants = new Set(ALL_CONSONANTS);
+// activeLaute: alle Laute aus allen Gruppen, standardmäßig alle aktiv
+let activeLaute = new Set(LAUTE_GROUPS.flatMap(g => g.items));
 
 function shuffle(arr) {
   for (let i = arr.length - 1; i > 0; i--) {
@@ -275,18 +288,14 @@ function countSyllables(word) {
   return matches ? matches.length : 1;
 }
 
+function tokenizeWordPhonemes(word) {
+  return (word.toLowerCase().match(LAUT_REGEX) || []);
+}
+
 function getMatchingWords() {
   if (typeof BASIC_WORDS === "undefined" || !Array.isArray(BASIC_WORDS)) {
     return [];
   }
-
-  const allowed = new Set();
-  activeVowels.forEach(v => {
-    v.toLowerCase().split("").forEach(ch => allowed.add(ch));
-  });
-  activeConsonants.forEach(c => {
-    allowed.add(c.toLowerCase());
-  });
 
   return BASIC_WORDS.filter(word => {
     if (wordSyllableFilter !== "all") {
@@ -298,8 +307,8 @@ function getMatchingWords() {
         return false;
       }
     }
-    const chars = word.toLowerCase().split("");
-    return chars.every(ch => allowed.has(ch));
+    const phonemes = tokenizeWordPhonemes(word);
+    return phonemes.length > 0 && phonemes.every(ph => activeLaute.has(ph));
   });
 }
 
@@ -340,7 +349,7 @@ function initSettingsUI() {
   const vowelContainer = $("vowel-toggles");
   const consonantContainer = $("consonant-toggles");
 
-  // Vokal-Buttons
+  // Vokal-Buttons (Silben-Modus)
   ALL_VOWELS.forEach(v => {
     const btn = document.createElement("button");
     btn.className = "letter-toggle";
@@ -359,7 +368,7 @@ function initSettingsUI() {
     vowelContainer.appendChild(btn);
   });
 
-  // Konsonanten-Buttons
+  // Konsonanten-Buttons (Silben-Modus)
   ALL_CONSONANTS.forEach(c => {
     const btn = document.createElement("button");
     btn.className = "letter-toggle";
@@ -375,6 +384,86 @@ function initSettingsUI() {
       start();
     });
     consonantContainer.appendChild(btn);
+  });
+
+  // Laute-Gruppen (Wörter-Modus) dynamisch aufbauen
+  const lauteContainer = $("laute-groups");
+  LAUTE_GROUPS.forEach(group => {
+    // Gruppenüberschrift + Alle/Keine
+    const groupEl = document.createElement("div");
+    groupEl.className = "setting-group laute-group";
+
+    const headerRow = document.createElement("div");
+    headerRow.className = "setting-label-row";
+
+    const label = document.createElement("label");
+    label.className = "setting-label laute-group-label";
+    label.textContent = group.label + ":";
+
+    const quickBtns = document.createElement("div");
+    quickBtns.className = "quick-btns";
+
+    const allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.className = "quick-btn";
+    allBtn.textContent = "Alle";
+    allBtn.addEventListener("click", () => {
+      group.items.forEach(item => {
+        activeLaute.add(item);
+        groupEl.querySelectorAll(".letter-toggle").forEach(b => {
+          if (b.dataset.laut === item) b.setAttribute("aria-pressed", "true");
+        });
+      });
+      updateWordsCountInfo();
+      start();
+    });
+
+    const noneBtn = document.createElement("button");
+    noneBtn.type = "button";
+    noneBtn.className = "quick-btn";
+    noneBtn.textContent = "Keine";
+    noneBtn.addEventListener("click", () => {
+      group.items.forEach(item => {
+        activeLaute.delete(item);
+        groupEl.querySelectorAll(".letter-toggle").forEach(b => {
+          if (b.dataset.laut === item) b.setAttribute("aria-pressed", "false");
+        });
+      });
+      updateWordsCountInfo();
+      start();
+    });
+
+    quickBtns.appendChild(allBtn);
+    quickBtns.appendChild(noneBtn);
+    headerRow.appendChild(label);
+    headerRow.appendChild(quickBtns);
+    groupEl.appendChild(headerRow);
+
+    // Toggle-Buttons für jeden Laut
+    const togglesRow = document.createElement("div");
+    togglesRow.className = "letter-toggles";
+
+    group.items.forEach(item => {
+      const btn = document.createElement("button");
+      btn.className = "letter-toggle";
+      if (item.length > 1) btn.classList.add("letter-toggle-wide");
+      // Anzeige: sch→SCH, ei→EI, ß→ß, etc.
+      btn.textContent = item === "ß" ? "ß" : item.toUpperCase();
+      btn.dataset.laut = item;
+      btn.setAttribute("aria-pressed", activeLaute.has(item) ? "true" : "false");
+      btn.addEventListener("click", () => {
+        const active = btn.getAttribute("aria-pressed") === "true";
+        btn.setAttribute("aria-pressed", String(!active));
+        if (active) activeLaute.delete(item);
+        else activeLaute.add(item);
+        updateWordsCountInfo();
+        start();
+      });
+      togglesRow.appendChild(btn);
+    });
+
+    groupEl.appendChild(togglesRow);
+    lauteContainer.appendChild(groupEl);
   });
 
   // Silbenanzahl-Buttons
@@ -457,9 +546,12 @@ function updateModeVisibility() {
     allSylBtn.hidden = mainMode !== "words";
   }
 
-  document.querySelectorAll("#vowel-toggles .letter-toggle-wide").forEach(btn => {
-    btn.hidden = mainMode === "words";
-  });
+  // Silben-Modus: klassische Vokal/Konsonant-Toggles zeigen, Laute-Gruppen verstecken
+  // Wörter-Modus: Laute-Gruppen zeigen, klassische Toggles verstecken
+  const isWords = mainMode === "words";
+  $("vowel-group").hidden = isWords;
+  $("consonant-group").hidden = isWords;
+  $("laute-groups").hidden = !isWords;
 
   document.querySelectorAll(".syl-count").forEach(b => {
     if (mainMode === "words") {

@@ -48,7 +48,7 @@
               <button class="syl-count" data-count="4" aria-pressed="false">4</button>
             </div>
           </div>
-          <div class="setting-group">
+          <div class="setting-group" id="vowel-group">
             <div class="setting-label-row">
               <label class="setting-label">Vokale:</label>
               <div class="quick-btns">
@@ -58,7 +58,7 @@
             </div>
             <div class="letter-toggles" id="vowel-toggles"></div>
           </div>
-          <div class="setting-group">
+          <div class="setting-group" id="consonant-group">
             <div class="setting-label-row">
               <label class="setting-label">Konsonanten:</label>
               <div class="quick-btns">
@@ -68,6 +68,8 @@
             </div>
             <div class="letter-toggles" id="consonant-toggles"></div>
           </div>
+          <!-- Laute-Gruppen: nur im Wörter-Modus sichtbar -->
+          <div id="laute-groups" hidden></div>
           <div class="words-found-info" id="words-found-info" hidden>
             <span id="words-count-text"></span>
           </div>

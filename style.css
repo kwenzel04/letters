@@ -255,6 +255,27 @@ body {
   border-top: 1px solid var(--track);
 }
 
+/* Laute-Gruppen im Wörter-Modus */
+#laute-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.laute-group {
+  padding-top: 6px;
+  border-top: 1px solid var(--track);
+}
+
+.laute-group:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.laute-group-label {
+  font-size: 0.95rem;
+}
+
 .letter-toggles {
   display: flex;
   flex-wrap: wrap;
